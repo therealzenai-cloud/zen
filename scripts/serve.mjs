@@ -62,8 +62,9 @@ try {
   envLocal = {};
 }
 const get = (k) => (process.env[k] ?? envLocal[k] ?? '').trim();
-// The product name this deployment shows (lib/brand.ts): FounderOS unless GLADOS_BRAND=glados.
-const brandName = get('GLADOS_BRAND').toLowerCase() === 'glados' ? 'GladOS' : 'FounderOS';
+// The product name this deployment shows (lib/brand.ts): Zen unless GLADOS_BRAND names another build.
+const brandId = get('GLADOS_BRAND').toLowerCase();
+const brandName = brandId === 'glados' ? 'GladOS' : brandId === 'founderos' ? 'FounderOS' : 'Zen';
 
 const host = get('GLADOS_HOST') || '127.0.0.1';
 const port = get('PORT') || '4100';

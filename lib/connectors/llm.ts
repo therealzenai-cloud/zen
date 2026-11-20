@@ -128,8 +128,14 @@ export function createGatewayProvider(model: string = DEFAULT_MODEL): LlmProvide
  * Ollama, then the paid Gateway — so a Gemini rate limit falls back to the Mac.
  */
 const GEMINI_KEY = 'GEMINI_API_KEY';
-const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/openai';
-const DEFAULT_GEMINI_MODEL = 'gemini-flash-latest';
+// Google's own API (not its OpenAI-compatible one): Gemini 3 models need their "thought signatures"
+// passed back between tool steps, which @ai-sdk/google does and the generic connector does not.
+const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta';
+// Flash Lite first: fast (about a second) and the most generous free tier. Gemini Flash is smarter
+// but often answers 503 "high demand" on the free tier, so it is the backup. GEMINI_MODEL overrides.
+const DEFAULT_GEMINI_MODEL = 'gemini-flash-lite-latest';
+/** The other Gemini tried when the first is busy or fails. */
+const BACKUP_GEMINI_MODEL = 'gemini-flash-latest';
 const DEFAULT_OLLAMA_URL = 'http://127.0.0.1:11434';
 
 const cred = (name: string) => resolveCred(name, [CRED_FILES.agentsEnv]);
@@ -157,7 +163,7 @@ export async function ollamaModel(fetchImpl: typeof fetch = fetch): Promise<stri
 }
 
 /** The AI SDK loop shared by every non-gateway brain: chat, run tools, return text + calls. */
-async function generateWith(model: unknown, req: LlmChatRequest, opts: { maxRetries?: number } = {}): Promise<LlmChatResult> {
+async function generateWith(model: unknown, req: LlmChatRequest, opts: { maxRetries?: number; timeoutMs?: number } = {}): Promise<LlmChatResult> {
   const { generateText, tool, stepCountIs } = await import('ai');
   const tools = Object.fromEntries((req.tools ?? []).map((t) => [t.name, tool({ description: t.description, inputSchema: t.parameters, execute: t.execute })]));
   const messages = req.messages.filter((m) => m.role !== 'tool').map((m) => ({ role: m.role as 'system' | 'user' | 'assistant', content: m.content }));
@@ -168,6 +174,8 @@ async function generateWith(model: unknown, req: LlmChatRequest, opts: { maxRetr
     tools: req.tools?.length ? tools : undefined,
     stopWhen: stepCountIs(6),
     ...(opts.maxRetries !== undefined ? { maxRetries: opts.maxRetries } : {}),
+    // A slow or overloaded brain must never hang an agent: give up and let the next brain answer.
+    abortSignal: AbortSignal.timeout(opts.timeoutMs ?? 120_000),
   });
   const toolCalls: LlmToolCall[] = [];
   for (const step of result.steps ?? []) {
@@ -185,13 +193,15 @@ async function compatibleModel(name: string, baseURL: string, apiKey: string | u
 }
 
 /** retries: how often a refused call (e.g. the free tier's rate limit) is retried; 0 when Ollama stands behind it. */
-export function createGeminiProvider(opts: { retries?: number } = {}): LlmProvider {
+export function createGeminiProvider(opts: { retries?: number; model?: string; timeoutMs?: number } = {}): LlmProvider {
   return {
-    name: 'gemini',
+    name: (opts.model ?? geminiModel()).includes('lite') ? 'gemini-lite' : 'gemini',
     async chat(req) {
       const key = geminiKey();
       if (!key) throw new Error('No Gemini key yet: get a free one at aistudio.google.com and add it on Connections → Google Gemini.');
-      return generateWith(await compatibleModel('gemini', cred('GEMINI_BASE_URL') ?? GEMINI_BASE, key, geminiModel()), req, { maxRetries: opts.retries });
+      const { createGoogleGenerativeAI } = await import('@ai-sdk/google');
+      const google = createGoogleGenerativeAI({ apiKey: key, baseURL: cred('GEMINI_BASE_URL') ?? GEMINI_BASE });
+      return generateWith(google(opts.model ?? geminiModel()), req, { maxRetries: opts.retries, timeoutMs: opts.timeoutMs });
     },
   };
 }
@@ -246,7 +256,10 @@ export function getLlmProvider(): LlmProvider {
   // free fallback; when it is not running it fails fast with its install hint.
   const chain: LlmProvider[] = [];
   // Gemini gives way at once when refused (free-tier rate limit): Ollama is right behind it.
-  if (geminiKey()) chain.push(createGeminiProvider({ retries: 0 }));
+  if (geminiKey()) {
+    chain.push(createGeminiProvider({ retries: 0, timeoutMs: 30_000 }));
+    if (geminiModel() !== BACKUP_GEMINI_MODEL) chain.push(createGeminiProvider({ retries: 0, timeoutMs: 30_000, model: BACKUP_GEMINI_MODEL }));
+  }
   chain.push(createOllamaProvider());
   if (resolveGatewayKey()) chain.push(createGatewayProvider());
   return chain.length === 1 ? chain[0] : createChainProvider(chain);
@@ -262,7 +275,7 @@ export async function llmStatus(fetchImpl: typeof fetch = fetch): Promise<Connec
     return { ...base, state: 'connected', detail: 'stub provider active (tests)' };
   }
   const brains: string[] = [];
-  if (geminiKey()) brains.push(`Gemini ${geminiModel()} (free tier)`);
+  if (geminiKey()) brains.push(`Gemini ${geminiModel()} (free tier${geminiModel() !== BACKUP_GEMINI_MODEL ? `, ${BACKUP_GEMINI_MODEL} as backup` : ''})`);
   // Demo mode makes no outbound or local network calls (tests/fo-data-routes.test.ts AC-12).
   const ollama = filmingMode() ? null : await ollamaModel(fetchImpl);
   if (ollama) brains.push(`Ollama ${ollama} on this Mac (free)`);

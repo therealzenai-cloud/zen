@@ -12,7 +12,7 @@ import { createChainProvider, createGeminiProvider, createOllamaProvider, getLlm
 
 type Seen = { path: string; auth: string | undefined; body: { model?: string; messages?: unknown[]; tools?: unknown[] } };
 const seen: Seen[] = [];
-let mode: 'tool-then-text' | 'rate-limited' = 'tool-then-text';
+let mode: 'tool-then-text' | 'rate-limited' | 'main-busy' = 'tool-then-text';
 
 const completion = (message: Record<string, unknown>, finish: string) => ({
   id: 'cmpl-1', object: 'chat.completion', created: 1, model: 'fake',
@@ -29,10 +29,19 @@ const server = http.createServer((req, res) => {
       res.end(JSON.stringify(body));
     };
     if (req.url === '/api/tags') return json(200, { models: [{ name: 'nomic-embed-text:latest' }, { name: 'qwen3:8b' }] });
+    const native = req.url?.match(/^\/gemini\/models\/([^:]+):generateContent/);
+    if (native) {
+      const body = JSON.parse(raw || '{}');
+      seen.push({ path: req.url!, auth: req.headers['x-goog-api-key'] as string | undefined, body: { ...body, model: native[1] } });
+      if (mode === 'rate-limited' || (mode === 'main-busy' && native[1] === 'gemini-flash-lite-latest')) return json(mode === 'rate-limited' ? 429 : 503, { error: { code: 503, message: 'This model is currently experiencing high demand.', status: 'UNAVAILABLE' } });
+      const answered = (body.contents ?? []).some((c: { parts?: { functionResponse?: unknown }[] }) => (c.parts ?? []).some((p) => p.functionResponse));
+      const usage = { promptTokenCount: 1, candidatesTokenCount: 1, totalTokenCount: 2 };
+      if (body.tools?.length && !answered) return json(200, { candidates: [{ content: { role: 'model', parts: [{ functionCall: { name: 'lookupDeal', args: { id: 'd-1' } }, thoughtSignature: 'sig-1' }] }, finishReason: 'STOP' }], usageMetadata: usage });
+      return json(200, { candidates: [{ content: { role: 'model', parts: [{ text: 'Deal d-1 is worth $500.' }] }, finishReason: 'STOP' }], usageMetadata: usage });
+    }
     if (req.url?.endsWith('/chat/completions')) {
       const body = JSON.parse(raw || '{}');
       seen.push({ path: req.url, auth: req.headers.authorization, body });
-      if (mode === 'rate-limited' && req.url.startsWith('/gemini')) return json(429, { error: { message: 'Resource has been exhausted', code: 429 } });
       const hasToolResult = (body.messages ?? []).some((m: { role: string }) => m.role === 'tool');
       if (body.tools?.length && !hasToolResult) {
         return json(200, completion({ content: null, tool_calls: [{ id: 'call_1', type: 'function', function: { name: 'lookupDeal', arguments: '{"id":"d-1"}' } }] }, 'tool_calls'));
@@ -94,8 +103,10 @@ describe('Gemini (free tier)', () => {
     process.env.GEMINI_BASE_URL = `${base}/gemini`;
     const out = await createGeminiProvider().chat(request());
     expect(out.text).toBe('Deal d-1 is worth $500.');
-    expect(seen[0].auth).toBe('Bearer test-gemini-key');
-    expect(seen[0].body.model).toBe('gemini-flash-latest');
+    expect(seen[0].auth).toBe('test-gemini-key');
+    expect(seen[0].body.model).toBe('gemini-flash-lite-latest');
+    // Gemini 3 needs its thought signature handed back with the tool result
+    expect(JSON.stringify(seen[1].body)).toContain('sig-1');
   });
 
   test('no key: says where to get a free one', async () => {
@@ -110,11 +121,22 @@ describe('choosing a brain', () => {
     process.env.OLLAMA_URL = base;
     mode = 'rate-limited';
     const p = getLlmProvider();
-    expect(p.name).toBe('gemini → ollama');
+    expect(p.name).toBe('gemini-lite → gemini → ollama');
     const out = await p.chat(request());
     expect(out.text).toBe('Deal d-1 is worth $500.');
     expect(seen.some((s) => s.path.startsWith('/gemini'))).toBe(true);
     expect(seen.some((s) => s.path === '/v1/chat/completions')).toBe(true);
+  });
+
+  test('auto: an overloaded Flash Lite hands over to Gemini Flash before Ollama', async () => {
+    process.env.GEMINI_API_KEY = 'test-gemini-key';
+    process.env.GEMINI_BASE_URL = `${base}/gemini`;
+    process.env.OLLAMA_URL = base;
+    mode = 'main-busy';
+    const out = await getLlmProvider().chat(request());
+    expect(out.text).toBe('Deal d-1 is worth $500.');
+    expect(seen.map((x) => x.body.model)).toContain('gemini-flash-latest');
+    expect(seen.some((x) => x.path === '/v1/chat/completions')).toBe(false);
   });
 
   test('a brain that already ran a tool does not hand over (no repeated actions)', async () => {
@@ -141,6 +163,6 @@ describe('status', () => {
     process.env.GEMINI_API_KEY = 'k';
     const s = await llmStatus();
     expect(s.state).toBe('connected');
-    expect(s.detail).toBe('Gemini gemini-flash-latest (free tier) · then Ollama qwen3:8b on this Mac (free)');
+    expect(s.detail).toBe('Gemini gemini-flash-lite-latest (free tier, gemini-flash-latest as backup) · then Ollama qwen3:8b on this Mac (free)');
   });
 });
