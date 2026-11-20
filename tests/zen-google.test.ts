@@ -139,3 +139,12 @@ describe('routes', () => {
     expect(other.headers.get('location')).toBe('http://localhost:4100/api/google/start');
   });
 });
+
+describe('Client ID', () => {
+  test('an ID copied without its ending is completed; a full one is left alone', async () => {
+    const { normalizeClientId } = await import('@/lib/google-auth');
+    expect(normalizeClientId('123456789012-abcdefghijklmnop0123456789abcdef')).toBe('123456789012-abcdefghijklmnop0123456789abcdef.apps.googleusercontent.com');
+    expect(normalizeClientId(' 1-x.apps.googleusercontent.com ')).toBe('1-x.apps.googleusercontent.com');
+    expect(normalizeClientId('')).toBeUndefined();
+  });
+});

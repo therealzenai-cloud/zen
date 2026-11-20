@@ -29,7 +29,14 @@ const USERINFO_URL = 'https://openidconnect.googleapis.com/v1/userinfo';
 
 const cred = (name: string) => resolveCred(name, []);
 
-export const googleClient = () => ({ id: cred('GOOGLE_CLIENT_ID'), secret: cred('GOOGLE_CLIENT_SECRET') });
+/** A Client ID copied without its .apps.googleusercontent.com ending (an easy slip in Cloud Console) is completed. */
+export function normalizeClientId(raw: string | undefined): string | undefined {
+  const id = raw?.trim();
+  if (!id) return undefined;
+  return /^\d+-[a-z0-9]+$/i.test(id) ? `${id}.apps.googleusercontent.com` : id;
+}
+
+export const googleClient = () => ({ id: normalizeClientId(cred('GOOGLE_CLIENT_ID')), secret: cred('GOOGLE_CLIENT_SECRET')?.trim() });
 export const googleAccount = () => ({ email: cred('GOOGLE_ACCOUNT_EMAIL'), refreshToken: cred('GOOGLE_REFRESH_TOKEN') });
 
 /** Must match the redirect URI registered on the OAuth client exactly. */
