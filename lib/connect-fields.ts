@@ -5,6 +5,7 @@
 const FIELDS: Record<string, { label: string; secret: boolean; hint?: string }> = {
   INBOX_1_USER: { label: 'Gmail address', secret: false },
   INBOX_1_PASS: { label: 'Gmail app password', secret: true, hint: 'Google Account → Security → 2-Step Verification → App passwords' },
+  GEMINI_API_KEY: { label: 'Gemini API key', secret: true, hint: 'Free: aistudio.google.com → Get API key' },
   ZERNIO_API_KEY: { label: 'Zernio API key', secret: true, hint: 'Posts to Instagram, TikTok, X, LinkedIn, YouTube and more from one key' },
 };
 

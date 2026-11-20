@@ -10,6 +10,7 @@
 import { z } from 'zod';
 import { CRED_FILES, resolveCred } from '@/lib/creds';
 import type { ConnectorStatus } from '@/lib/connectors/types';
+import { filmingMode } from '@/lib/paths';
 
 export type LlmRole = 'system' | 'user' | 'assistant' | 'tool';
 export type LlmMessage = { role: LlmRole; content: string };
@@ -117,28 +118,161 @@ export function createGatewayProvider(model: string = DEFAULT_MODEL): LlmProvide
   };
 }
 
+/* ── Zen: free AI ───────────────────────────────────────────────────────────
+ * Two free brains, both spoken to over the OpenAI-compatible chat API:
+ *   - Gemini (Google AI Studio free tier): GEMINI_API_KEY, model GEMINI_MODEL.
+ *   - Ollama (models running on this Mac): OLLAMA_URL, model OLLAMA_MODEL or
+ *     the first model Ollama has installed.
+ * LLM_PROVIDER picks one (gemini | ollama | gateway | stub). Unset, Zen tries
+ * every brain that is set up, cheapest-and-smartest first: Gemini, then
+ * Ollama, then the paid Gateway — so a Gemini rate limit falls back to the Mac.
+ */
+const GEMINI_KEY = 'GEMINI_API_KEY';
+const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/openai';
+const DEFAULT_GEMINI_MODEL = 'gemini-flash-latest';
+const DEFAULT_OLLAMA_URL = 'http://127.0.0.1:11434';
+
+const cred = (name: string) => resolveCred(name, [CRED_FILES.agentsEnv]);
+export const geminiKey = () => cred(GEMINI_KEY);
+export const geminiModel = () => cred('GEMINI_MODEL') ?? DEFAULT_GEMINI_MODEL;
+export const ollamaUrl = () => (cred('OLLAMA_URL') ?? DEFAULT_OLLAMA_URL).replace(/\/+$/, '');
+
+/** Models Ollama has installed (embedding-only models left out), or null when Ollama is not running. */
+export async function ollamaModels(fetchImpl: typeof fetch = fetch): Promise<string[] | null> {
+  try {
+    const res = await fetchImpl(`${ollamaUrl()}/api/tags`, { signal: AbortSignal.timeout(1500) });
+    if (!res.ok) return null;
+    const body = (await res.json()) as { models?: { name?: string }[] };
+    return (body.models ?? []).map((m) => m.name ?? '').filter((n) => n && !/embed/i.test(n));
+  } catch {
+    return null;
+  }
+}
+
+/** The Ollama model Zen uses: OLLAMA_MODEL when set, else the first installed one. */
+export async function ollamaModel(fetchImpl: typeof fetch = fetch): Promise<string | null> {
+  const chosen = cred('OLLAMA_MODEL');
+  if (chosen) return chosen;
+  return (await ollamaModels(fetchImpl))?.[0] ?? null;
+}
+
+/** The AI SDK loop shared by every non-gateway brain: chat, run tools, return text + calls. */
+async function generateWith(model: unknown, req: LlmChatRequest, opts: { maxRetries?: number } = {}): Promise<LlmChatResult> {
+  const { generateText, tool, stepCountIs } = await import('ai');
+  const tools = Object.fromEntries((req.tools ?? []).map((t) => [t.name, tool({ description: t.description, inputSchema: t.parameters, execute: t.execute })]));
+  const messages = req.messages.filter((m) => m.role !== 'tool').map((m) => ({ role: m.role as 'system' | 'user' | 'assistant', content: m.content }));
+  const result = await generateText({
+    model: model as Parameters<typeof generateText>[0]['model'],
+    system: req.system,
+    messages,
+    tools: req.tools?.length ? tools : undefined,
+    stopWhen: stepCountIs(6),
+    ...(opts.maxRetries !== undefined ? { maxRetries: opts.maxRetries } : {}),
+  });
+  const toolCalls: LlmToolCall[] = [];
+  for (const step of result.steps ?? []) {
+    for (const c of step.toolCalls ?? []) {
+      const hit = (step.toolResults ?? []).find((r) => r.toolCallId === c.toolCallId);
+      toolCalls.push({ name: c.toolName, args: c.input, result: hit?.output });
+    }
+  }
+  return { text: result.text, toolCalls };
+}
+
+async function compatibleModel(name: string, baseURL: string, apiKey: string | undefined, model: string) {
+  const { createOpenAICompatible } = await import('@ai-sdk/openai-compatible');
+  return createOpenAICompatible({ name, baseURL, apiKey }).chatModel(model);
+}
+
+/** retries: how often a refused call (e.g. the free tier's rate limit) is retried; 0 when Ollama stands behind it. */
+export function createGeminiProvider(opts: { retries?: number } = {}): LlmProvider {
+  return {
+    name: 'gemini',
+    async chat(req) {
+      const key = geminiKey();
+      if (!key) throw new Error('No Gemini key yet: get a free one at aistudio.google.com and add it on Connections → Google Gemini.');
+      return generateWith(await compatibleModel('gemini', cred('GEMINI_BASE_URL') ?? GEMINI_BASE, key, geminiModel()), req, { maxRetries: opts.retries });
+    },
+  };
+}
+
+export function createOllamaProvider(fetchImpl: typeof fetch = fetch): LlmProvider {
+  return {
+    name: 'ollama',
+    async chat(req) {
+      const model = await ollamaModel(fetchImpl);
+      if (!model) throw new Error('Ollama is not running on this Mac, or has no model installed. Install it from ollama.com and run: ollama pull qwen3:8b');
+      return generateWith(await compatibleModel('ollama', `${ollamaUrl()}/v1`, undefined, model), req);
+    },
+  };
+}
+
+/**
+ * Try each brain in turn. A brain that fails before running any tool hands the
+ * request to the next (Gemini over its free limit → Ollama). Once a tool has
+ * run, the error is final: retrying elsewhere could repeat that action.
+ */
+export function createChainProvider(providers: LlmProvider[]): LlmProvider {
+  return {
+    name: providers.map((p) => p.name).join(' → '),
+    async chat(req) {
+      let lastErr: unknown = null;
+      for (const p of providers) {
+        let toolRan = false;
+        const guarded: LlmChatRequest = {
+          ...req,
+          tools: req.tools?.map((t) => ({ ...t, execute: async (args: Record<string, unknown>) => { toolRan = true; return t.execute(args); } })),
+        };
+        try {
+          return await p.chat(guarded);
+        } catch (err) {
+          if (toolRan) throw err;
+          lastErr = err;
+          console.warn(`[ai] ${p.name} failed, trying the next brain: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      }
+      throw lastErr instanceof Error ? lastErr : new Error('No AI is set up. Add a free Gemini key or install Ollama (Connections → AI).');
+    },
+  };
+}
+
 export function getLlmProvider(): LlmProvider {
-  const name = process.env.LLM_PROVIDER ?? 'gateway';
+  const name = process.env.LLM_PROVIDER ?? 'auto';
   if (name === 'stub') return stubLlmProvider;
-  return createGatewayProvider();
+  if (name === 'gateway') return createGatewayProvider();
+  if (name === 'gemini') return createGeminiProvider();
+  if (name === 'ollama') return createOllamaProvider();
+  // auto: every brain that is set up, free first. Ollama always stays in as the
+  // free fallback; when it is not running it fails fast with its install hint.
+  const chain: LlmProvider[] = [];
+  // Gemini gives way at once when refused (free-tier rate limit): Ollama is right behind it.
+  if (geminiKey()) chain.push(createGeminiProvider({ retries: 0 }));
+  chain.push(createOllamaProvider());
+  if (resolveGatewayKey()) chain.push(createGatewayProvider());
+  return chain.length === 1 ? chain[0] : createChainProvider(chain);
 }
 
 export function chat(req: LlmChatRequest): Promise<LlmChatResult> {
   return getLlmProvider().chat(req);
 }
 
-export async function llmStatus(): Promise<ConnectorStatus> {
-  const base = { id: 'llm', name: 'LLM (Gateway)', kind: 'orchestration' } as const;
+export async function llmStatus(fetchImpl: typeof fetch = fetch): Promise<ConnectorStatus> {
+  const base = { id: 'llm', name: 'AI brain', kind: 'orchestration' } as const;
   if (process.env.LLM_PROVIDER === 'stub') {
     return { ...base, state: 'connected', detail: 'stub provider active (tests)' };
   }
-  const key = resolveGatewayKey();
-  if (!key) {
+  const brains: string[] = [];
+  if (geminiKey()) brains.push(`Gemini ${geminiModel()} (free tier)`);
+  // Demo mode makes no outbound or local network calls (tests/fo-data-routes.test.ts AC-12).
+  const ollama = filmingMode() ? null : await ollamaModel(fetchImpl);
+  if (ollama) brains.push(`Ollama ${ollama} on this Mac (free)`);
+  if (resolveGatewayKey()) brains.push(`Vercel AI Gateway ${DEFAULT_MODEL} (paid)`);
+  if (brains.length === 0) {
     return {
       ...base,
       state: 'not_configured',
-      detail: 'Set AI_GATEWAY_API_KEY in .env.local to enable agent chat via the Vercel AI Gateway.',
+      detail: 'No AI set up yet. Free options: a Gemini key from aistudio.google.com, or Ollama (ollama.com) running on this Mac.',
     };
   }
-  return { ...base, state: 'connected', detail: `Vercel AI Gateway · default model ${DEFAULT_MODEL}` };
+  return { ...base, state: 'connected', detail: `${brains.join(' · then ')}` };
 }

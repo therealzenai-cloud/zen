@@ -19,6 +19,7 @@
     "lab-e2e": "tsx scripts/lab-e2e-dry.ts"
   },
   "dependencies": {
+    "@ai-sdk/openai-compatible": "2.0.90",
     "@miosa/sdk": "^3.2.5",
     "@notionhq/client": "^5.22.0",
     "@slack/web-api": "^7.16.0",

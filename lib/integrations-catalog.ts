@@ -92,6 +92,8 @@ export const INTEGRATIONS: Integration[] = [
   { slug: 'obsidian', name: 'Notes', tagline: 'Markdown vault', category: 'Storage', connectorId: 'obsidian', envKeys: [] },
 
   // AI & Automation
+  { slug: 'googlegemini', name: 'Google Gemini', tagline: 'Free AI brain for your agents', category: 'AI & Automation', connectorId: 'llm', popular: true, envKeys: ['GEMINI_API_KEY'] },
+  { slug: 'ollama', name: 'Ollama', tagline: 'Free AI running on this Mac', category: 'AI & Automation', connectorId: 'llm', envKeys: [] },
   { slug: 'openai', name: 'OpenAI', tagline: 'GPT models & embeddings', category: 'AI & Automation' },
   { slug: 'anthropic', name: 'Anthropic', tagline: 'Claude models', category: 'AI & Automation', popular: true },
   { slug: 'zapier', name: 'Zapier', tagline: 'Automate anything', category: 'AI & Automation' },
