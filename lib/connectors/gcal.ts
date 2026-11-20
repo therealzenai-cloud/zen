@@ -2,6 +2,7 @@ import ical from 'node-ical';
 import type { ConnectorStatus } from '@/lib/connectors/types';
 import { isFilming, demoConnector } from '@/lib/demo-mode';
 import { runtimeEnv } from '@/lib/creds';
+import { coveredByGoogle, googleAccessToken, googleAccount, googleState } from '@/lib/google-auth';
 import { TTL, keyTag, swr } from '@/lib/swr';
 
 /**
@@ -14,7 +15,7 @@ import { TTL, keyTag, swr } from '@/lib/swr';
  * (Meet / Zoom / Teams) per event.
  */
 
-export type CalAccount = { user: string; pass: string; name: string; color: string };
+export type CalAccount = { user: string; pass: string; name: string; color: string; /** Zen: signed in with Google — read through the Calendar API */ oauth?: boolean };
 
 export type CalEvent = {
   id: string;
@@ -34,11 +35,15 @@ const CAL_COLORS = ['#3df08c', '#5ec9f8', '#e1306c', '#ffc53d'];
 /** Inbox slots whose host is Google → CalDAV-capable accounts. */
 export function caldavAccounts(env: Record<string, string | undefined> = runtimeEnv()): CalAccount[] {
   const out: CalAccount[] = [];
+  // Zen: the Sign in with Google account first; it replaces a password slot for the same address.
+  const google = googleState() === 'signed_in' ? googleAccount().email : undefined;
+  if (google) out.push({ user: google, pass: '', name: google, color: CAL_COLORS[0], oauth: true });
   for (let slot = 1; slot <= 4; slot++) {
     const host = env[`INBOX_${slot}_HOST`];
     const user = env[`INBOX_${slot}_USER`];
     const pass = env[`INBOX_${slot}_PASS`];
     if (!host || !user || !pass) continue;
+    if (coveredByGoogle(user)) continue;
     if (!/gmail|google/i.test(host)) continue; // legacy CalDAV path is Google-only
     out.push({
       user,
@@ -213,6 +218,44 @@ export async function fetchAccountIcal(
   return extractCalendarData(await res.text());
 }
 
+type GoogleEvent = {
+  id?: string;
+  status?: string;
+  summary?: string;
+  location?: string;
+  description?: string;
+  hangoutLink?: string;
+  start?: { dateTime?: string; date?: string };
+  end?: { dateTime?: string; date?: string };
+};
+
+/** Zen: upcoming events from the Google Calendar API for the Sign in with Google account. */
+export async function fetchGoogleCalendar(account: CalAccount, startISO: string, endISO: string, doFetch: FetchLike = fetch as unknown as FetchLike): Promise<CalEvent[]> {
+  const token = await googleAccessToken();
+  const q = new URLSearchParams({ timeMin: startISO, timeMax: endISO, singleEvents: 'true', orderBy: 'startTime', maxResults: '250' });
+  const res = await doFetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${q}`, { method: 'GET', headers: { Authorization: `Bearer ${token}` } });
+  if (!res.ok) throw new Error(`Calendar API ${res.status}`);
+  const body = JSON.parse(await res.text()) as { items?: GoogleEvent[] };
+  return (body.items ?? [])
+    .filter((e) => e.status !== 'cancelled' && (e.start?.dateTime || e.start?.date))
+    .map((e) => {
+      const allDay = !e.start?.dateTime;
+      const start = new Date(e.start!.dateTime ?? `${e.start!.date}T00:00:00Z`).toISOString();
+      const endRaw = e.end?.dateTime ?? (e.end?.date ? `${e.end.date}T00:00:00Z` : null);
+      return {
+        id: `${account.user}:${e.id ?? start}`,
+        account: account.name,
+        color: account.color,
+        title: e.summary || '(no title)',
+        start,
+        end: endRaw ? new Date(endRaw).toISOString() : null,
+        allDay,
+        location: e.location ?? null,
+        joinUrl: e.hangoutLink ?? extractJoinUrl({ location: e.location, description: e.description }),
+      };
+    });
+}
+
 async function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return Promise.race([
     p,
@@ -255,6 +298,11 @@ async function pullUpcoming(
   const perAccount = await Promise.all(
     accounts.map(async (account) => {
       try {
+        if (account.oauth) {
+          const events = await withTimeout(fetchGoogleCalendar(account, startISO, endISO), 8000);
+          lastPullErrors.delete(account.user);
+          return events;
+        }
         const blobs = await withTimeout(fetchAccountIcal(account, startISO, endISO), 8000);
         lastPullErrors.delete(account.user);
         return eventsFromIcal(blobs, account, startMs, endMs);

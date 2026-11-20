@@ -16,12 +16,17 @@ import { ConnectionCard } from '@/components/ConnectionCard';
 import { IntegrationCategory } from '@/components/IntegrationCategory';
 import { IntegrationBrowser, type BrowserItem } from '@/components/integrations/IntegrationBrowser';
 import { browseState } from '@/lib/integration-browser';
+import { GoogleSignIn } from '@/components/integrations/GoogleSignIn';
+import { googleSummary } from '@/lib/google-auth';
 
 export const dynamic = 'force-dynamic';
 
 const GRID = 'grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4';
 
-export default async function ConnectionsPage() {
+export default async function ConnectionsPage(props: { searchParams?: { google?: string } }) {
+  // Zen: Sign in with Google sits on top of both trees (props can be absent in tests/smoke.test.ts).
+  const google = googleSummary();
+  const googleCard = <GoogleSignIn state={google.state} email={google.email} message={props?.searchParams?.google ?? null} />;
   const statuses = await allConnectorStatuses();
   const catalog = connectionCatalog(statuses, readEnvLocal());
   const detailByConnector = new Map(statuses.map((s) => [s.id, s.detail]));
@@ -55,6 +60,7 @@ export default async function ConnectionsPage() {
             </GButton>
           }
         />
+        {googleCard}
         {connected.length > 0 && (
           <ConnSection id="conn-connected" title="Your connected tools" caption={`${connected.length} reporting live`}>
             <div className="kg-grid-3">{connected.map(card)}</div>
@@ -84,6 +90,7 @@ export default async function ConnectionsPage() {
   return (
     <div>
       <PageHeader eyebrow="Live connections board" title="Connections" />
+      {googleCard}
 
       {/* Your connected tools — driven by real connector status */}
       {connected.length > 0 && (

@@ -4,6 +4,7 @@ import type { CommsItem } from '@/lib/comms';
 import { isFilming, demoConnector } from '@/lib/demo-mode';
 import { TTL, keyTag, swr } from '@/lib/swr';
 import { runtimeEnv } from '@/lib/creds';
+import { coveredByGoogle, googleAccessToken, googleAccount, googleState } from '@/lib/google-auth';
 
 export type InboxConfig = {
   id: string;
@@ -14,17 +15,25 @@ export type InboxConfig = {
   pass: string;
   smtpHost: string; // for sending replies
   smtpPort: number;
+  /** Zen: signed in with Google — IMAP and SMTP use OAuth, there is no password. */
+  oauth?: boolean;
 };
 
 const MAX_INBOXES = 4;
 
 export function parseInboxConfigs(env: Record<string, string | undefined>): InboxConfig[] {
   const inboxes: InboxConfig[] = [];
+  // Zen: the Sign in with Google account comes first, and replaces a password slot for the same address.
+  const google = googleState() === 'signed_in' ? googleAccount().email : undefined;
+  if (google) {
+    inboxes.push({ id: 'google', name: google, host: 'imap.gmail.com', port: 993, user: google, pass: '', smtpHost: 'smtp.gmail.com', smtpPort: 465, oauth: true });
+  }
   for (let slot = 1; slot <= MAX_INBOXES; slot++) {
     const host = env[`INBOX_${slot}_HOST`];
     const user = env[`INBOX_${slot}_USER`];
     const pass = env[`INBOX_${slot}_PASS`];
     if (!host || !user || !pass) continue;
+    if (coveredByGoogle(user)) continue;
     inboxes.push({
       id: `inbox-${slot}`,
       name: env[`INBOX_${slot}_NAME`] ?? user,
@@ -80,12 +89,12 @@ export type InboxUnread = { inbox: string; unread: number; error?: string };
 /** Shared IMAP client options with fail-fast timeouts: a throttled Gmail
  * connect must degrade the dashboard (error entry, zero counts), never stall
  * the render. */
-export function imapClientOptions(config: InboxConfig) {
+export function imapClientOptions(config: InboxConfig, accessToken?: string) {
   return {
     host: config.host,
     port: config.port,
     secure: true,
-    auth: { user: config.user, pass: config.pass },
+    auth: accessToken ? { user: config.user, accessToken } : { user: config.user, pass: config.pass },
     logger: false as const,
     connectionTimeout: 5000,
     greetingTimeout: 5000,
@@ -93,8 +102,17 @@ export function imapClientOptions(config: InboxConfig) {
   };
 }
 
+/** The OAuth access token for a Sign in with Google inbox (none for a password inbox). */
+const tokenFor = async (config: InboxConfig) => (config.oauth ? googleAccessToken() : undefined);
+
 async function unreadCount(config: InboxConfig): Promise<InboxUnread> {
-  const client = new ImapFlow(imapClientOptions(config));
+  let token: string | undefined;
+  try {
+    token = await tokenFor(config);
+  } catch (err) {
+    return { inbox: config.name, unread: 0, error: `Google sign-in needs renewing: ${err instanceof Error ? err.message : String(err)}` };
+  }
+  const client = new ImapFlow(imapClientOptions(config, token));
   try {
     await client.connect();
     const status = await client.status('INBOX', { unseen: true });
@@ -136,7 +154,10 @@ async function latestEmailsLive(inboxes: InboxConfig[], limitPerInbox: number): 
   const items: CommsItem[] = [];
   await Promise.all(
     inboxes.map(async (config) => {
-      const client = new ImapFlow(imapClientOptions(config));
+      // A Google sign-in that needs renewing skips this inbox; emailStatus says why.
+      const token = await tokenFor(config).catch(() => null);
+      if (config.oauth && !token) return;
+      const client = new ImapFlow(imapClientOptions(config, token ?? undefined));
       try {
         await client.connect();
         const lock = await client.getMailboxLock('INBOX');

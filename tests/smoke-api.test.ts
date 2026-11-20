@@ -171,7 +171,9 @@ describe('platform smoke — every GET API route answers 200 with JSON', () => {
     // tests/tasks-metrics.test.ts. records/export likewise: tests/zen-records.test.ts.
     const IGNORE = new Set([
       'skills/[slug]', 'wizard/projects/[id]', 'whatsapp/avatar/[key]', 'whatsapp/media',
-      'tasks/export', 'records/export', 'creative-engine/campaigns/[id]', 'creative-engine/workflows/[id]',
+      'tasks/export', 'records/export',
+      // Sign in with Google: both redirect (to Google, and back to /integrations); covered in tests/zen-google.test.ts
+      'google/start', 'google/callback', 'creative-engine/campaigns/[id]', 'creative-engine/workflows/[id]',
       // 404s for an unknown workflow; covered in tests/workflow-versions.test.ts
       'workflows/[id]/versions',
       // 404s for an unknown workflow; covered in tests/creative-engine-workflow-run.test.ts

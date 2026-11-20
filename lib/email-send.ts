@@ -4,6 +4,7 @@ import type { GladosDb } from '@/lib/db';
 import { parseInboxConfigs, type InboxConfig } from '@/lib/connectors/email';
 import { runtimeEnv } from '@/lib/creds';
 import { filmingMode } from '@/lib/paths';
+import { googleAccount, googleClient } from '@/lib/google-auth';
 
 /**
  * Sending an approved outbox email (lib/outbox.ts) through the connected Gmail
@@ -24,7 +25,10 @@ export const smtpTransport: TransportFactory = (inbox) =>
     host: inbox.smtpHost,
     port: inbox.smtpPort,
     secure: inbox.smtpPort === 465,
-    auth: { user: inbox.user, pass: inbox.pass },
+    // Signed in with Google: nodemailer fetches and renews the OAuth token itself.
+    auth: inbox.oauth
+      ? { type: 'OAuth2', user: inbox.user, clientId: googleClient().id, clientSecret: googleClient().secret, refreshToken: googleAccount().refreshToken }
+      : { user: inbox.user, pass: inbox.pass },
     connectionTimeout: 15_000,
     greetingTimeout: 15_000,
     socketTimeout: 30_000,

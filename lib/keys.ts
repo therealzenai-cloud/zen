@@ -32,6 +32,8 @@ export const KEY_SLOTS: KeySlot[] = [
   { envVar: 'MANYCHAT_API_KEY', label: 'ManyChat API key', group: 'Social', hint: 'ManyChat → Settings → API (Instagram DM automation)' },
   { envVar: 'GBRAIN_STORE', label: 'Brain-store path override', group: 'Optimal Engine' },
   { envVar: 'ATTIO_API_KEY', label: 'Attio API key', group: 'CRM', hint: 'read-scoped — Attio writes stay manual by standing rule' },
+  { envVar: 'GOOGLE_CLIENT_ID', label: 'Google OAuth client ID', group: 'Google', hint: 'Sign in with Google: your own OAuth client (Web application)' },
+  { envVar: 'GOOGLE_CLIENT_SECRET', label: 'Google OAuth client secret', group: 'Google' },
   { envVar: 'GEMINI_API_KEY', label: 'Gemini API key (free)', group: 'AI', hint: 'Free from aistudio.google.com → Get API key' },
   { envVar: 'GEMINI_MODEL', label: 'Gemini model (optional)', group: 'AI', hint: 'Default gemini-flash-latest' },
   { envVar: 'OLLAMA_MODEL', label: 'Ollama model (optional)', group: 'AI', hint: 'Default: the first model Ollama has installed' },

@@ -309,7 +309,7 @@ describe('F11: search and filter the catalogue', () => {
   ])('%s: the browser sits above the categories with search, state and category filters', async (_n, cookie) => {
     appearance = cookie;
     const { default: Page } = await import('@/app/integrations/page');
-    const html = renderWithRouter((await Page()) as ReactElement);
+    const html = renderWithRouter((await Page({})) as ReactElement);
     const browse = html.slice(html.indexOf('data-integration-browser'));
     expect(browse).toContain('Search tools');
     expect(browse).toContain('aria-label="Filter by state"');
