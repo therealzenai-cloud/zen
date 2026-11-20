@@ -118,6 +118,8 @@ const ROUTES: RouteEntry[] = [
   { route: 'lab/rules', load: () => import('@/app/api/lab/rules/route'), url: 'http://localhost/api/lab/rules' },
   { route: 'life/map', load: () => import('@/app/api/life/map/route'), url: 'http://localhost/api/life/map' },
   { route: 'metrics', load: () => import('@/app/api/metrics/route'), url: 'http://localhost/api/metrics' },
+  { route: 'records', load: () => import('@/app/api/records/route'), url: 'http://localhost/api/records?dept=sales&limit=5' },
+  { route: 'outbox', load: () => import('@/app/api/outbox/route'), url: 'http://localhost/api/outbox?status=awaiting_approval' },
   { route: 'roadmap', load: () => import('@/app/api/roadmap/route'), url: 'http://localhost/api/roadmap' },
   { route: 'social', load: () => import('@/app/api/social/route'), url: 'http://localhost/api/social' },
   { route: 'social/[platform]', load: () => import('@/app/api/social/[platform]/route'), url: 'http://localhost/api/social/instagram', params: { platform: 'instagram' } },
@@ -166,10 +168,10 @@ describe('platform smoke — every GET API route answers 200 with JSON', () => {
     // These 404 legitimately without on-disk data, and the avatar/media routes
     // serve raw bytes rather than JSON, so none is a 200-required smoke route.
     // tasks/export serves a CSV download; it has its own test in
-    // tests/tasks-metrics.test.ts.
+    // tests/tasks-metrics.test.ts. records/export likewise: tests/zen-records.test.ts.
     const IGNORE = new Set([
       'skills/[slug]', 'wizard/projects/[id]', 'whatsapp/avatar/[key]', 'whatsapp/media',
-      'tasks/export', 'creative-engine/campaigns/[id]', 'creative-engine/workflows/[id]',
+      'tasks/export', 'records/export', 'creative-engine/campaigns/[id]', 'creative-engine/workflows/[id]',
       // 404s for an unknown workflow; covered in tests/workflow-versions.test.ts
       'workflows/[id]/versions',
       // 404s for an unknown workflow; covered in tests/creative-engine-workflow-run.test.ts

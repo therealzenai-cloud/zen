@@ -1,18 +1,18 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { sendSlackMessage } from '@/lib/connectors/slack';
-import { sendEmailReply } from '@/lib/connectors/email';
+import { getDb } from '@/lib/data';
+import { parseAddresses } from '@/lib/email-send';
 import { sendWhatsAppMessage } from '@/lib/connectors/whatsapp-send';
 
 export const dynamic = 'force-dynamic';
 
 /**
  * Replies the server can actually deliver. Slack sends via the bot token.
- * Email NEVER sends directly — it becomes a QUEUE-gated Gmail draft on
- * the verified sender via the send daemon (see sendEmailReply); a human approves before
- * anything leaves. WhatsApp stays a client-side deep link (the local store is
- * read-only). A non-ok result is honest (502) so the UI can fall back to a
- * mailto: draft.
+ * Email NEVER sends directly: it is queued in the Zen outbox (lib/outbox.ts)
+ * and leaves only when the operator presses Approve & send on /outbox.
+ * WhatsApp stays a client-side deep link (the local store is read-only).
+ * A non-ok result is honest (502) so the UI can say why.
  */
 const ReplySchema = z.discriminatedUnion('source', [
   z.object({ source: z.literal('slack'), channel: z.string().min(1), text: z.string().min(1).max(4000) }),
@@ -42,11 +42,13 @@ export async function POST(request: Request) {
     return NextResponse.json(result, { status: result.ok ? 200 : 502 });
   }
 
-  const result = await sendEmailReply({
-    accountId: parsed.data.account,
+  if (!parseAddresses(parsed.data.to)?.length) return NextResponse.json({ ok: false, error: 'no valid recipient address' }, { status: 400 });
+  const item = getDb().outbox.queue({
+    accountId: parsed.data.account ?? null,
     to: parsed.data.to,
     subject: parsed.data.subject ?? '(no subject)',
-    text: parsed.data.text,
+    body: parsed.data.text,
+    source: 'inbox-reply',
   });
-  return NextResponse.json(result, { status: result.ok ? 200 : 502 });
+  return NextResponse.json({ ok: true, queued: true, id: item.id, detail: 'Queued in Outbox for your approval' });
 }

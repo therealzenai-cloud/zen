@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getBrandDeals, invalidateBrandDealsCache } from '@/lib/brand-deals';
+import { logEvent } from '@/lib/activity-events';
+import { DEPT } from '@/lib/activity';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -25,5 +27,6 @@ export async function POST(req: Request) {
   });
   invalidateBrandDealsCache();
   if (!result.ok) return NextResponse.json({ ok: false, error: result.out }, { status: 502 });
+  logEvent({ department: DEPT.sales, source: 'app:brand-deals', summary: `Deal reply sent (${dealId})`, recordId: dealId });
   return NextResponse.json({ ok: true, detail: result.out, snapshot: await getBrandDeals() });
 }

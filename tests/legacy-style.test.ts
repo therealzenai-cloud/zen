@@ -93,8 +93,8 @@ describe('Legacy appearance: themes, cookie, AC-5 round trip', () => {
     expect(LEGACY_THEMES).toEqual(['monolith', 'daylight']);
   });
 
-  test('labels: GladOS is the product name, Legacy is "Bennett Legacy" (T1)', () => {
-    expect(STYLE_LABELS.legacy).toBe('Bennett Legacy');
+  test('labels: the GladOS style is the product name, Legacy is "Legacy" on Zen (T1)', () => {
+    expect(STYLE_LABELS.legacy).toBe('Legacy');
     expect(STYLE_LABELS.classic).toBe('Classic');
   });
 

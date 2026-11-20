@@ -10,6 +10,7 @@
  */
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { connectField } from '@/lib/connect-fields';
 
 export function ConnectFlow({
   slug,
@@ -101,9 +102,10 @@ function ConnectFlowClassic({
         {keys.map((k) => (
           <input
             key={k}
-            type="password"
+            type={connectField(k).secret ? 'password' : 'text'}
             autoComplete="off"
-            placeholder={k}
+            placeholder={connectField(k).label}
+            title={connectField(k).hint}
             value={values[k] ?? ''}
             onChange={(e) => setValues((v) => ({ ...v, [k]: e.target.value }))}
             className="mb-1.5 w-full rounded-sm-t border border-os-border bg-os-surface2 px-2 py-2.5 font-mono text-[12px] text-os-text placeholder:text-os-dim focus:border-os-border-strong focus:outline-none"

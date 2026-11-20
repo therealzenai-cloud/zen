@@ -122,12 +122,12 @@ export const InboxReader = forwardRef<
       }).catch(() => null);
       const body = res ? await res.json().catch(() => ({})) : {};
       if (res?.ok && body.ok) {
-        setStatus('sent');
+        // Zen: email waits in the Outbox until the operator approves it.
+        setStatus(body.queued ? 'queued for approval in Outbox' : 'sent');
         setDraft('');
         return;
       }
-      window.location.href = `mailto:${t.replyTo}?subject=${encodeURIComponent(`Re: ${t.preview}`)}&body=${encodeURIComponent(text)}`;
-      setStatus(body.error ? 'SMTP unavailable, opened a draft in Mail' : 'opened a draft in Mail');
+      setStatus(typeof body.error === 'string' ? body.error : 'could not queue the reply');
       return;
     }
     if (t.source === 'whatsapp') {

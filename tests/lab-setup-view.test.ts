@@ -65,11 +65,11 @@ describe('AC-08-6: the blank Setup view', () => {
     }
     expect(v.spend.monthTotal).toBe(0);
     expect(v.focus).toBe('checklist');
-    // vitest runs as the default brand (the FounderOS client build): no agent label, the cron line
-    if (BRAND.id === 'founderos') expect(v.schedule).toMatchObject({ installed: false, label: 'Runs when lab-sync tick is called. Call it every 15 minutes from cron or launchd.', agentLabel: null });
+    // vitest runs as the default brand (the Zen client build): no agent label, the cron line
+    if (BRAND.client) expect(v.schedule).toMatchObject({ installed: false, label: 'Runs when lab-sync tick is called. Call it every 15 minutes from cron or launchd.', agentLabel: null });
     else expect(v.schedule).toMatchObject({ installed: false, label: 'Not scheduled yet', agentLabel: 'glados.agent.lab' });
     expect(v.schedule.jobs).toHaveLength(24);
-    expect(v.brand).toMatchObject({ name: BRAND.name, isClient: BRAND.id === 'founderos' });
+    expect(v.brand).toMatchObject({ name: BRAND.name, isClient: BRAND.client });
   });
 
   test('AC-08-1: not_configured rows carry Set up; the required Apify row is one of them', () => {

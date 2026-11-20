@@ -2,7 +2,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { openDb, type GladosDb } from '@/lib/db';
 import { seedDatabase } from '@/lib/seed';
-import { dataPath } from '@/lib/paths';
+import { dataDir, dataPath } from '@/lib/paths';
 import { ensureDemoStore } from '@/lib/demo/store';
 
 /**
@@ -11,6 +11,8 @@ import { ensureDemoStore } from '@/lib/demo/store';
  * repo-level change, not a UI rewrite.
  */
 let instance: GladosDb | null = null;
+let instanceKey: string | null = null;
+const instances = new Map<string, GladosDb>();
 
 /**
  * Where the database lives. GLADOS_DB wins; otherwise `glados.db` in the data
@@ -29,16 +31,30 @@ export function resolveDbPath(env: Record<string, string | undefined> = process.
 }
 
 export function getDb(): GladosDb {
-  if (instance) return instance;
+  // One open database per data directory (Zen): the Settings switch between
+  // demo and real data takes effect on the next request, instead of the
+  // first-opened database serving (and taking writes for) both modes until a
+  // restart. The key needs no disk access, so the hot path stays cheap.
+  const key = process.env.GLADOS_DB ?? process.env.FOUNDER_OS_DB ?? dataDir();
+  if (instance && instanceKey === key) return instance;
+  const open = instances.get(key);
+  if (open) {
+    instance = open;
+    instanceKey = key;
+    return open;
+  }
   // Demo mode opens on the demo company: built on first use, rebuilt weekly.
   if (!process.env.GLADOS_DB && !process.env.FOUNDER_OS_DB) ensureDemoStore();
   const dbPath = resolveDbPath();
   if (dbPath !== ':memory:') fs.mkdirSync(path.dirname(dbPath), { recursive: true });
-  instance = openDb(dbPath);
+  const db = openDb(dbPath);
   // Seed the structural rows (departments) on first touch. Everything else
   // starts empty: a fresh install is a blank OS the operator fills in.
-  if (instance.departments.all().length === 0) {
-    seedDatabase(instance);
+  if (db.departments.all().length === 0) {
+    seedDatabase(db);
   }
-  return instance;
+  instances.set(key, db);
+  instance = db;
+  instanceKey = key;
+  return db;
 }

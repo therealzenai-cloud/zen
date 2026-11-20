@@ -100,7 +100,13 @@ async function unreadCount(config: InboxConfig): Promise<InboxUnread> {
     const status = await client.status('INBOX', { unseen: true });
     return { inbox: config.name, unread: status.unseen ?? 0 };
   } catch (err) {
-    return { inbox: config.name, unread: 0, error: err instanceof Error ? err.message : String(err) };
+    // Zen: say why. imapflow reports a refused login as a bare "Command failed".
+    const e = err as { message?: string; authenticationFailed?: boolean; responseText?: string };
+    const refused = e?.authenticationFailed || /Invalid credentials|AUTHENTICATIONFAILED/i.test(String(e?.responseText ?? e?.message ?? ''));
+    const error = refused
+      ? 'Gmail refused the login: use a Gmail app password (16 letters), not your normal password'
+      : err instanceof Error ? err.message : String(err);
+    return { inbox: config.name, unread: 0, error };
   } finally {
     await client.logout().catch(() => {});
   }

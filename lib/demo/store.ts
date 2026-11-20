@@ -89,6 +89,8 @@ export function buildDemoStore(now = Date.now()): { pages: number } {
     if (d.status === 'Paid') db.brandDeals.upsert({ dealId: `r-${1040 + i}`, outcome: 'won', amountUsd: d.amountAgreedUsd ?? d.dealValueUsd, updatedAt });
     if (d.status === 'Declined') db.brandDeals.upsert({ dealId: `r-${1040 + i}`, outcome: 'lost', amountUsd: d.dealValueUsd, updatedAt });
   });
+  // Zen records: one clean 'created' record per demo row, not the build's seed/clear/re-seed churn.
+  db.rebuildDemoActivity();
   db.close();
   writeSiteFiles(site);
   const pages = writeDemoBrain();

@@ -25,7 +25,7 @@
 import { DEFAULT_THEME, THEMES, THEME_STORAGE_KEY, isTheme, type Theme } from './theme';
 import { isGReady } from './g-ready';
 import { isLReady } from './l-ready';
-import { BRAND, type Brand } from './brand';
+import { BRAND, isClientBrand, type Brand } from './brand';
 
 export { G_READY, G_TREE_FILES, isGReady } from './g-ready';
 export { L_READY, isLReady } from './l-ready';
@@ -38,7 +38,7 @@ export const UI_STYLES = ['classic', 'glados', 'legacy'] as const;
 export type UiStyle = (typeof UI_STYLES)[number];
 
 /** User-facing style names. Legacy's is fixed (T1); GladOS's is the product name (§3.6). */
-export const STYLE_LABELS: Record<UiStyle, string> = { glados: BRAND.name, classic: 'Classic', legacy: 'Bennett Legacy' };
+export const STYLE_LABELS: Record<UiStyle, string> = { glados: BRAND.name, classic: 'Classic', legacy: BRAND.id === 'zen' ? 'Legacy' : 'Bennett Legacy' };
 
 /**
  * Legacy skins (FO THEME_META). T2 default: Monolith only, which wears its
@@ -104,7 +104,7 @@ export const COOKIE_MAX_AGE = 365 * 24 * 60 * 60;
  */
 export function defaultAppearanceFor(brand: Brand['id']): Appearance {
   // T1 (FounderOS ui merge §8): the client build (FounderOS brand) opens on Bennett Legacy · Monolith · Dark.
-  return brand === 'founderos' ? { ui: 'legacy', accent: 'ice', mode: 'dark', skin: DEFAULT_LEGACY_SKIN } : { ui: 'glados', accent: 'ice', mode: 'dark' };
+  return isClientBrand(brand) ? { ui: 'legacy', accent: 'ice', mode: 'dark', skin: DEFAULT_LEGACY_SKIN } : { ui: 'glados', accent: 'ice', mode: 'dark' };
 }
 export const DEFAULT_APPEARANCE: Appearance = defaultAppearanceFor(BRAND.id);
 const DEFAULT_ACCENT: Accent = 'ice';

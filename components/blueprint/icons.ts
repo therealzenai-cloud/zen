@@ -1,4 +1,5 @@
 import {
+  ScrollText,
   Briefcase,
   Magnet,
   Box,
@@ -108,6 +109,7 @@ const ICON_MAP: Record<string, LucideIcon> = {
   'hard-drive': HardDrive,
   'refresh-cw': RefreshCw,
   'folder-tree': FolderTree,
+  'scroll-text': ScrollText,
   'monitor-smartphone': MonitorSmartphone,
   gauge: Gauge,
   'flask-conical': FlaskConical,

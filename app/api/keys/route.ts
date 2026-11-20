@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import path from 'node:path';
 import { z } from 'zod';
 import { KEY_SLOTS, listKeyStatuses, upsertEnvLocal } from '@/lib/keys';
+import { departmentForKeyGroup, logEvent } from '@/lib/activity-events';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,5 +29,8 @@ export async function POST(request: Request) {
   }
   upsertEnvLocal(ENV_LOCAL, envVar, value);
   process.env[envVar] = value; // live immediately; .env.local persists across restarts
+  const slot = KEY_SLOTS.find((s) => s.envVar === envVar);
+  // Zen records: which key was set, never its value.
+  logEvent({ department: departmentForKeyGroup(slot?.group), source: 'app:connections', summary: `${slot?.label ?? envVar} saved`, recordId: envVar, data: { envVar, group: slot?.group ?? null } });
   return NextResponse.json({ ok: true, envVar });
 }

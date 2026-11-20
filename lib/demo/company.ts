@@ -3,6 +3,7 @@ import path from 'node:path';
 import Database from 'better-sqlite3';
 import type { GladosDb } from '@/lib/db';
 import { dataPath } from '@/lib/paths';
+import { BRAND } from '@/lib/brand';
 import type { Agent, AgentCron, AgentRun, AgentTaskInput, FunnelContact, FunnelTouch, Skill, SopTask, Workflow } from '@/lib/schemas';
 
 /**
@@ -213,7 +214,7 @@ export function writeSiteFiles(site: Site): void {
       done.push(id);
       log.push(`${new Date(at).toISOString()}\t${d.status === 'Declined' ? 'skipped' : 'sent'} ${id}`);
     } else {
-      pending.push(`${id}\t"${d.brand}" <${mail(d.brand)}>\tRe: ${d.brand} x FounderOS partnership`);
+      pending.push(`${id}\t"${d.brand}" <${mail(d.brand)}>\tRe: ${d.brand} x ${BRAND.name} partnership`);
     }
   });
   // Drift: claims from calls and threads that contradict the canon, with the evidence.

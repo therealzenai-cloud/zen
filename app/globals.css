@@ -15527,6 +15527,8 @@ textarea.lab2c-input { height: auto; min-height: 96px; padding: 10px 12px; line-
   background: radial-gradient(circle at 50% 40%, color-mix(in oklab, var(--l-text) 12%, var(--l-surface)), var(--l-bg) 74%);
   box-shadow: inset 0 0 0 1px var(--l-border-strong);
 }
+.l-conductor-core.has-mascot { overflow: hidden; }
+.l-conductor-mascot { width: 100%; height: 100%; object-fit: cover; border-radius: 9999px; image-rendering: pixelated; }
 .l-conductor-ring { z-index: 1; width: 100%; height: 100%; border: 1px solid color-mix(in oklab, var(--l-border-strong) 80%, transparent); }
 .l-conductor-sweep {
   z-index: 1;
@@ -17665,3 +17667,22 @@ textarea.lab2c-input { height: auto; min-height: 96px; padding: 10px 12px; line-
 .kg-modules-row[data-off] { color: var(--g-muted); }
 .kg-modules-label { flex: 1; font-size: var(--g-fs-body); }
 .kg-modules > [role='alert'], .kg-modules > .g-error-line { grid-column: 1 / -1; }
+
+/* Zen: the mark is the full-colour mascot (lib/brand.ts colorMark). Themes
+   recolour the stock one-colour marks (invert, brightness(0), glow); a
+   picture keeps its own colours, a rounded tile and crisp pixels. */
+.l-osmark.is-color,
+.os-mark.is-color,
+:root[data-theme] .l-osmark.is-color,
+:root[data-theme] .os-mark.is-color,
+:root[data-theme] .l-login .l-osmark.is-color,
+.os-mark-link:hover .os-mark.is-color {
+  filter: none;
+  border-radius: 8px;
+  image-rendering: pixelated;
+  object-fit: cover !important;
+}
+.os-mark.is-color { width: 40px; height: 40px; }
+/* Zen: the mascot fills the Wizard's core (components/ConductorEmblem.tsx). */
+.conductor-core.has-mascot { overflow: hidden; }
+.conductor-mascot { width: 100%; height: 100%; object-fit: cover; border-radius: 9999px; image-rendering: pixelated; }

@@ -239,6 +239,11 @@ export async function upcomingEvents(
   return swr(key, TTL.comms, () => pullUpcoming(accounts, startISO, endISO, startMs, endMs, limit));
 }
 
+/** Why each account's last CalDAV read failed (cleared on success). On globalThis like the swr cache
+ *  (lib/swr.ts): the pull that fills the cache may run in another bundle than the status that reads it. */
+const calG = globalThis as typeof globalThis & { __zenCalErrors?: Map<string, string> };
+const lastPullErrors: Map<string, string> = (calG.__zenCalErrors ??= new Map<string, string>());
+
 async function pullUpcoming(
   accounts: CalAccount[],
   startISO: string,
@@ -251,8 +256,11 @@ async function pullUpcoming(
     accounts.map(async (account) => {
       try {
         const blobs = await withTimeout(fetchAccountIcal(account, startISO, endISO), 8000);
+        lastPullErrors.delete(account.user);
         return eventsFromIcal(blobs, account, startMs, endMs);
-      } catch {
+      } catch (err) {
+        // Zen: remember why, so the status never reads "connected" over a failed login.
+        lastPullErrors.set(account.user, err instanceof Error ? err.message : String(err));
         return [];
       }
     }),
@@ -276,6 +284,12 @@ export async function calendarStatus(env: Record<string, string | undefined> = r
   }
   try {
     const events = await upcomingEvents(env, { days: 14 });
+    const failed = accounts.filter((a) => lastPullErrors.has(a.user));
+    if (failed.length === accounts.length) {
+      const why = lastPullErrors.get(failed[0].user) ?? '';
+      const hint = /401|403/.test(why) ? ' Google refused the login: use a Gmail app password, not your normal password.' : '';
+      return { id: 'calendar', name: 'Calendar', kind: 'calendar', state: 'error', detail: `CalDAV read failed: ${why}.${hint}`, meta: { calendars: accounts.length } };
+    }
     return {
       id: 'calendar',
       name: 'Calendar',

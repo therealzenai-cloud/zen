@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { execFile } from 'node:child_process';
 import { parseBankStatementSummary } from '@/lib/bank-statements';
 import { openBankStore } from '@/lib/bank';
+import { logEvent } from '@/lib/activity-events';
+import { DEPT } from '@/lib/activity';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -68,5 +70,6 @@ export async function POST(req: Request) {
   } finally {
     store.close();
   }
+  logEvent({ department: DEPT.finance, source: 'app:bank-statements', summary: `Bank statement imported: ${summary.account} ${summary.month}`, recordId: `${summary.account}:${summary.month}`, data: { ...summary } });
   return NextResponse.json({ summary });
 }

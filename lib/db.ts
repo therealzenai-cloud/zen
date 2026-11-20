@@ -10,6 +10,8 @@ import { usageReadingsRepo } from '@/lib/db-ext/usage';
 import { commsDigestsRepo } from '@/lib/db-ext/comms-digest';
 import { callRecordingsRepo } from '@/lib/db-ext/recordings';
 import { cronRunsRepo, deliverableDecisionsRepo } from '@/lib/db-ext/agent-ops';
+import { activityStore, installActivityLog, rebuildDemoActivity } from '@/lib/activity';
+import { OUTBOX_DDL, outboxStore } from '@/lib/outbox';
 import {
   AgentCronSchema,
   AgentMessageSchema,
@@ -1457,6 +1459,8 @@ export function openDb(path: string) {
   migrateWorkflowsTable(db);
   migrateFounderOs(db); // FounderOS UI merge tables (additive)
   retireTables(db, path);
+  db.exec(OUTBOX_DDL); // Zen outbox: emails awaiting approval (lib/outbox.ts)
+  installActivityLog(db); // Zen company records: per-department, append-only (lib/activity.ts). Last, so every table exists.
 
   const departments = {
     all(): Department[] {
@@ -2309,6 +2313,12 @@ export function openDb(path: string) {
     callRecordings: callRecordingsRepo(db),
     deliverableDecisions: deliverableDecisionsRepo(db),
     cronRuns: cronRunsRepo(db),
+    /** Zen company records: every department's activity, append-only (lib/activity.ts). */
+    activity: activityStore(db),
+    /** Zen outbox: every email waits here for approval before it is sent (lib/outbox.ts). */
+    outbox: outboxStore(db),
+    /** Demo build only: replace the build's own churn with one record per final row. */
+    rebuildDemoActivity: (): number => rebuildDemoActivity(db),
     /** The live journal mode, read from SQLite (S10 FR-17), e.g. "wal". */
     journalMode: (): string => String(db.pragma('journal_mode', { simple: true }) ?? ''),
     close: () => db.close(),

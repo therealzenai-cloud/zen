@@ -1,15 +1,40 @@
-# FounderOS
+# Zen
 
-## Your AI-powered command center for a one-person company
+<img src="public/brand/zen-mascot.png" alt="The Zen mascot" width="120" />
 
-FounderOS brings the moving parts of a small business into one place: clients,
-comms, social growth, finances, knowledge, and a roster of AI-assisted agents.
-You set the direction; your departments and team work from the same operating
-picture.
+## The operating system for the company
+
+Zen brings the moving parts of the business into one place: clients, comms,
+social growth, finances, knowledge, and a roster of AI-assisted agents, each
+working inside its own department.
+
+### What Zen adds
+
+- **Records** (`/records`): every create, change and delete in every
+  department lands in one permanent log in the Zen database, filed under
+  exactly one department. Records cannot be edited or deleted. Each department
+  has its own tab, CSV export and SQL view (`records_sales`,
+  `records_marketing_growth`, ...), so nothing is missed and nothing mixes.
+  See `lib/activity.ts`.
+- **Blueprint** (`/blueprint`): the live map of the system now shows the
+  company records store, which department writes to it, and each department's
+  record count.
+- **Gmail in one step**: Connections → Gmail asks for your address and a
+  Gmail app password; Google Calendar uses the same login.
+- **Outbox** (`/outbox`): every email Zen sends, replies from Comms and new
+  ones written here, waits for your approval. Approve & send delivers it
+  through your Gmail account (SMTP, same app password); nothing is sent in
+  demo mode. See `lib/outbox.ts` and `lib/email-send.ts`.
+- **The mascot**: the logo, the browser icon, and the face of the Wizard.
+
+Zen is a fork of [FounderOS](https://github.com/Bennettxai/FounderOS) (MIT).
+The upstream builds are still selectable with `GLADOS_BRAND=founderos` or
+`GLADOS_BRAND=glados`.
+
 
 ## Tech stack
 
-FounderOS is a single Node.js app. There is no separate backend, database
+Zen is a single Node.js app. There is no separate backend, database
 server, or Docker setup to run.
 
 | Layer | What it uses |
@@ -26,7 +51,7 @@ server, or Docker setup to run.
 
 ### Tools it works with
 
-These are the services FounderOS is built around. Every one is optional: connect
+These are the services Zen is built around. Every one is optional: connect
 it from **Integrations**, and until you do it shows as not configured.
 
 | Area | Tools |
@@ -93,13 +118,13 @@ cd FounderOS
 npm ci
 ```
 
-### Start FounderOS
+### Start Zen
 
 ```bash
 npm run dev
 ```
 
-Open [http://localhost:4100](http://localhost:4100). On first start, FounderOS
+Open [http://localhost:4100](http://localhost:4100). On first start, Zen
 opens in demo mode with a fictional company, sample departments, agents, tasks,
 brand deals, social accounts, campaigns, and knowledge. Demo content is built
 under `demo-data/`; it never writes into your `data/` directory.
@@ -115,7 +140,7 @@ under `demo-data/`; it never writes into your `data/` directory.
 - **Keep company context close:** search your knowledge base and connect the
   tools your business already uses.
 
-FounderOS is useful without integrations. Unconfigured connectors stay clearly
+Zen is useful without integrations. Unconfigured connectors stay clearly
 marked until you add credentials; the app does not pretend they are connected.
 
 ## Connect your tools
@@ -140,14 +165,14 @@ GLADOS_DEFAULT_MODE=real
 
 ## Keep it local or set a password
 
-On first run, FounderOS has no login and binds to `127.0.0.1`, so it is only
+On first run, Zen has no login and binds to `127.0.0.1`, so it is only
 reachable from your computer. Before accessing it from another device, open
-**Settings → Security** and set an operator password. FounderOS will then
+**Settings → Security** and set an operator password. Zen will then
 require that password for app pages and API routes.
 
 ## Optional knowledge search
 
-FounderOS can search a local markdown knowledge base with the
+Zen can search a local markdown knowledge base with the
 [G-Brain CLI](https://github.com/garrytan/gbrain). It installs with
 [Bun](https://bun.sh):
 

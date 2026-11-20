@@ -8,7 +8,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { BRAND } from '@/lib/brand';
+import { BRAND, isClientBrand } from '@/lib/brand';
 import { filmingMode } from '@/lib/paths';
 import { isDry } from '@/lib/lab/dry';
 import { LAB_AGENT_LABEL } from '@/lib/lab/schedule';
@@ -19,7 +19,7 @@ export const AGENT_PATH = (home: string, envPath = '') => `${home}/.local/share/
 /** Why this machine must not install the agent, or null. */
 export function installRefusal(env: Record<string, string | undefined> = process.env, platform: NodeJS.Platform = process.platform, brandId: string = BRAND.id): string | null {
   if (platform !== 'darwin') return 'The LaunchAgent is macOS only.';
-  if (brandId !== 'glados') return 'This is a client build: schedule your own runs with `npm run lab-sync -- tick` from cron or launchd.';
+  if (isClientBrand(brandId)) return 'This is a client build: schedule your own runs with `npm run lab-sync -- tick` from cron or launchd.';
   if (filmingMode()) return 'Filming mode is on: the demo instance stays on fixtures.';
   if (isDry()) return 'LAB_DRY=1: a dry instance does not install the schedule.';
   if (!env.GLADOS_DATA_DIR) return 'GLADOS_DATA_DIR is not set: run this from the private instance.';

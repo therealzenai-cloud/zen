@@ -59,7 +59,7 @@ import { useUiStyle } from '@/lib/use-ui-style';
 import { LegacySideFoot, LegacySideHead } from '@/components/legacy/Shell';
 
 /** The product name and mark for this deployment (lib/brand.ts, read on the server). */
-export type BrandMark = { name: string; mark: string };
+export type BrandMark = { name: string; mark: string; /** full-colour mark (lib/brand.ts colorMark): no theme recolouring */ colorMark?: boolean };
 
 /** Window events: in, run the toggle (palette); out, a committed width change. */
 export const SIDEBAR_TOGGLE_EVENT = 'sidebar:toggle';
@@ -394,7 +394,7 @@ export function Sidebar({ brand, ui = 'classic', off = [] }: { brand: BrandMark;
           <div className="os-side-head">
             {/* the deployment's mark; its glow is CSS (.os-mark) so the asset stays clean */}
             <Link href="/" className="os-mark-link" title={brand.name}>
-              <Image src={brand.mark} alt={brand.name} width={56} height={42} priority className="os-mark" />
+              <Image src={brand.mark} alt={brand.name} width={56} height={42} priority className={brand.colorMark ? "os-mark is-color" : "os-mark"} />
             </Link>
           </div>
         )}

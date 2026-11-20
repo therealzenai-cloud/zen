@@ -43,6 +43,7 @@ type PageEntry = {
 // Every app/**/page.tsx, with the props each needs to be invoked.
 const PAGES: PageEntry[] = [
   { file: 'page.tsx', load: () => import('@/app/page') },
+  { file: 'outbox/page.tsx', load: () => import('@/app/outbox/page') },
   { file: 'brand-deals/page.tsx', load: () => import('@/app/brand-deals/page') },
   // fo/clients (founderos-ui pages/clients.md, lead-magnets.md)
   { file: 'clients/page.tsx', load: () => import('@/app/clients/page'), props: { searchParams: {} } },
@@ -75,6 +76,7 @@ const PAGES: PageEntry[] = [
   { file: 'workflows/page.tsx', load: () => import('@/app/workflows/page') },
   { file: 'integrations/page.tsx', load: () => import('@/app/integrations/page') },
   { file: 'integrations/whatsapp/page.tsx', load: () => import('@/app/integrations/whatsapp/page') },
+  { file: 'records/page.tsx', load: () => import('@/app/records/page') },
   { file: 'roadmap/page.tsx', load: () => import('@/app/roadmap/page') },
   { file: 'analytics/page.tsx', load: () => import('@/app/analytics/page') },
   { file: 'lab/page.tsx', load: () => import('@/app/lab/page'), props: { searchParams: {} } },

@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { INTEGRATIONS, connectKeysFor } from '@/lib/integrations-catalog';
 import { readEnvLocal, upsertEnvLocal, removeEnvLocal } from '@/lib/creds';
+import { departmentForCategory, logEvent } from '@/lib/activity-events';
+import { CONNECT_DEFAULTS } from '@/lib/connect-fields';
 
 export const dynamic = 'force-dynamic';
 
@@ -52,9 +54,14 @@ export async function POST(req: Request) {
     }
   }
 
-  upsertEnvLocal(Object.fromEntries(names.map((k) => [k, body.values[k].trim()])));
+  // Defaults the operator should not have to type (Gmail's IMAP host), never overriding a saved value.
+  const existing = readEnvLocal();
+  const defaults = Object.fromEntries(Object.entries(CONNECT_DEFAULTS[entry.slug] ?? {}).filter(([k]) => !existing[k]));
+  upsertEnvLocal({ ...defaults, ...Object.fromEntries(names.map((k) => [k, body.values[k].trim()])) });
   const saved = readEnvLocal();
   const keySaved = [...allowed].every((k) => Boolean(saved[k]));
+  // Zen records: which keys were set, never their values.
+  logEvent({ department: departmentForCategory(entry.category), source: 'app:connections', summary: `${entry.name} connected${keySaved ? '' : ' (partly)'}`, recordId: entry.slug, data: { keys: names } });
   return NextResponse.json({ ok: true, keySaved, partial: !keySaved });
 }
 
@@ -68,5 +75,6 @@ export async function DELETE(req: Request) {
   const entry = entryFor(body.slug);
   if (!entry) return NextResponse.json({ ok: false, error: 'unknown integration' }, { status: 400 });
   removeEnvLocal(connectKeysFor(entry));
+  logEvent({ department: departmentForCategory(entry.category), source: 'app:connections', summary: `${entry.name} disconnected`, recordId: entry.slug });
   return NextResponse.json({ ok: true, keySaved: false });
 }

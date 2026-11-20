@@ -18,6 +18,8 @@ import {
   ListChecks,
   Sparkles,
   Network,
+  Send,
+  ScrollText,
   Brain,
   Wallet,
   Filter,
@@ -79,6 +81,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: '/', label: 'Home', icon: Home, keywords: 'dashboard today overview start operator console' },
       { href: '/wizard', label: 'Wizard', icon: WizardIcon, keywords: 'chat agent conductor ask projects conversations' },
       { href: '/inbox', label: 'Comms', icon: MessageSquare, keywords: 'messages email whatsapp slack inbox unified feed' },
+      { href: '/outbox', label: 'Outbox', icon: Send, keywords: 'email send compose approve approval queue gmail outgoing drafts' },
     ],
   },
   {
@@ -160,6 +163,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: '/setup', label: 'Settings', icon: Wrench, keywords: 'setup appearance style colour color accent theme mode dark light bring-up onboarding keys connectors wiring checklist install' },
       { href: '/integrations', label: 'Connections', icon: Plug, keywords: 'integrations tools status creds' },
       { href: '/usage', label: 'Usage', icon: Gauge, keywords: 'tokens burn claude codex chatgpt ollama plan limits models machines' },
+      { href: '/records', label: 'Records', icon: ScrollText, keywords: 'records activity log audit history database every department ledger export csv' },
       { href: '/blueprint', label: 'Blueprint', icon: Network, keywords: 'system map architecture reference model domains' },
       { href: '/roadmap', label: 'Roadmap', icon: Map, keywords: 'plan phases quarters' },
     ],
@@ -173,13 +177,13 @@ export const NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap((g) => g.items);
 export const NAV_ORDER: string[] = NAV_ITEMS.map((i) => i.href);
 
 /** Digit keys 1–9: the first nine views in visible order, minus AdPilot
- *  (reachable through ⌘K). 1 Home … 5 Brand Deals, 6 Clients, 7 Finances, 8 Trading, 9 Social. */
+ *  and the Outbox (both reachable through ⌘K). 1 Home … 5 Brand Deals, 6 Clients, 7 Finances, 8 Trading, 9 Social. */
 export const DIGIT_VIEWS: string[] = digitViewsFor([]);
 
 /** The digit views with some modules switched off in Settings (lib/modules.ts):
  *  the keys close up over what is left, in the same visible order. */
 export function digitViewsFor(off: readonly string[]): string[] {
-  return NAV_ORDER.filter((href) => href !== '/adpilot' && !off.includes(href)).slice(0, 9);
+  return NAV_ORDER.filter((href) => href !== '/adpilot' && href !== '/outbox' && !off.includes(href)).slice(0, 9);
 }
 
 /** Palette-only views: real pages that are deliberately not in the sidebar. */

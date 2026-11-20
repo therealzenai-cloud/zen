@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitest/config';
+import os from 'node:os';
 import path from 'node:path';
 
 export default defineConfig({
@@ -30,6 +31,11 @@ export default defineConfig({
       // A fresh clone defaults to the demo company (lib/paths.ts); tests see the
       // blank install unless they opt in.
       GLADOS_DEFAULT_MODE: 'real',
+      // Hermetic real data (Zen): the "real" install a test sees lives in a
+      // per-run temp dir, never the operator's data/. The company records
+      // (lib/activity.ts) are permanent, so a test write there could never be
+      // undone. Demo mode (demo-data/) is unaffected.
+      GLADOS_REAL_DIR: path.join(os.tmpdir(), `zen-vitest-data-${process.pid}`),
       // The Creative Engine on-disk rename (lib/creative-engine/migrate.ts) must
       // never move the operator's data/ad-engine or public/content-media/ad-engine
       // during a test run: old dirs are read in place. Migration tests opt in

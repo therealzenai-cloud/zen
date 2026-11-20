@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { GButton, GDialog, GField, GInput, GSheet, GTag } from '@/components/g';
 import { useConnectFlow } from '@/components/ConnectFlow';
+import { connectField } from '@/lib/connect-fields';
 
 /**
  * A connection's footer under the GladOS style (SPEC S05 F05.72): the state
@@ -91,10 +92,11 @@ export function ConnectFlowG({
       >
         <div className="kg-form kg-form-wide">
           {keys.map((k) => (
-            <GField key={k} label={<code data-mono-ok="">{k}</code>} htmlFor={`connect-${slug}-${k}`}>
+            <GField key={k} label={connectField(k).label === k ? <code data-mono-ok="">{k}</code> : connectField(k).label} htmlFor={`connect-${slug}-${k}`}>
               <GInput
                 id={`connect-${slug}-${k}`}
-                type="password"
+                type={connectField(k).secret ? 'password' : 'text'}
+                title={connectField(k).hint}
                 autoComplete="off"
                 value={values[k] ?? ''}
                 onChange={(e) => setValues((v) => ({ ...v, [k]: e.target.value }))}

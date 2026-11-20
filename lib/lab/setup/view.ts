@@ -79,7 +79,7 @@ export type SpendView = {
 
 /** 08.3.1 */
 export type SetupView = {
-  /** BRAND.name; isClient = BRAND.id === 'founderos' */
+  /** BRAND.name; isClient = BRAND.client */
   brand: { name: string; isClient: boolean };
   mode: { dry: boolean; dryLabel: string | null; sample: boolean; filming: boolean; readOnly: boolean };
   checklist: ChecklistView;
@@ -257,7 +257,7 @@ export function spendView(store: LabStore, now: Date, opts: { dry: boolean; env?
 function scheduleView(store: LabStore, now: Date, ctx: { health: LabHealthResult[]; planner: PlanInputs; sample: boolean; dry: boolean; env: Record<string, string | undefined> }): ScheduleView {
   const sched = store.priors.get('schedule')?.value as { label?: string } | null | undefined;
   const installed = Boolean(sched);
-  const client = BRAND.id === 'founderos';
+  const client = BRAND.client;
   const heartbeat = ctx.health.find((h) => h.id === 'schedule.heartbeat')!;
   const by = pausedBy(automationDirs(ctx.env), fs.existsSync);
   const tz = ctx.planner.tz;
@@ -339,7 +339,7 @@ export function setupView(store: LabStore, opts: SetupViewOpts = {}): SetupView 
   const gates = predictGates(planner.rates, planner.current, counts, now, gateAdjust(store));
   const focus: SetupSection = isSection(opts.section) ? opts.section : checklist.complete ? 'keys' : 'checklist';
   return {
-    brand: { name: BRAND.name, isClient: BRAND.id === 'founderos' },
+    brand: { name: BRAND.name, isClient: BRAND.client },
     mode: { dry, dryLabel: opts.dryLabel ?? null, sample, filming, readOnly: Boolean(opts.readOnly) },
     checklist,
     keys,

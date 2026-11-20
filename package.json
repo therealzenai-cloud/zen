@@ -1,8 +1,8 @@
 {
-  "name": "founderos",
+  "name": "zen",
   "version": "1.0.0",
   "private": true,
-  "description": "GladOS — an open-source personal operating system and AI agent command center for a one-person business",
+  "description": "Zen — the operating system and AI agent command center for the company",
   "scripts": {
     "dev": "node scripts/serve.mjs dev",
     "build": "next build",

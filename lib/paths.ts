@@ -21,6 +21,8 @@ import path from 'node:path';
  */
 
 const REAL_DIR = 'data';
+/** Where real data lives: data/ in the checkout, unless GLADOS_REAL_DIR moves it (the test run points it at a temp dir so tests never write the operator's permanent records). */
+const realDirPath = (): string => path.resolve(process.cwd(), process.env.GLADOS_REAL_DIR || REAL_DIR);
 const FILMING_DIR = 'demo-data';
 
 /** Lives at the project root, outside both data dirs, so switching never loses it.
@@ -59,7 +61,7 @@ export function invalidateModeCache(): void {
 export function dataDir(): string {
   const override = process.env.GLADOS_DATA_DIR;
   if (override) return path.isAbsolute(override) ? override : path.join(process.cwd(), override);
-  return path.join(process.cwd(), filmingMode() ? FILMING_DIR : REAL_DIR);
+  return filmingMode() ? path.join(process.cwd(), FILMING_DIR) : realDirPath();
 }
 
 /** Absolute path to a file or folder inside the current data directory. */
@@ -69,9 +71,9 @@ export function dataPath(...segments: string[]): string {
 
 /** True when the given path sits inside the REAL data directory. */
 export function isRealDataPath(target: string): boolean {
-  const real = path.resolve(process.cwd(), REAL_DIR);
+  // Both the checkout's data/ and a GLADOS_REAL_DIR override count as real: the guard never loosens.
   const resolved = path.resolve(target);
-  return resolved === real || resolved.startsWith(real + path.sep);
+  return [path.resolve(process.cwd(), REAL_DIR), realDirPath()].some((real) => resolved === real || resolved.startsWith(real + path.sep));
 }
 
 /**

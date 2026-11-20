@@ -1,4 +1,6 @@
+import Image from 'next/image';
 import { SparkIcon } from '@/components/SparkIcon';
+import { BRAND } from '@/lib/brand';
 import { WizardIcon } from '@/lib/nav';
 
 /**
@@ -51,8 +53,11 @@ export function ConductorEmblem({
       <span className="conductor-halo" aria-hidden />
       <span className="conductor-sweep" aria-hidden />
       <span className="conductor-ring" aria-hidden />
-      <span className="conductor-core">
-        {glyph === 'wand' ? (
+      <span className={BRAND.colorMark ? 'conductor-core has-mascot' : 'conductor-core'}>
+        {BRAND.colorMark ? (
+          // Zen: the company mascot is the Wizard's face (lib/brand.ts colorMark).
+          <Image src={BRAND.mark} alt="" width={size} height={size} className="conductor-mascot" />
+        ) : glyph === 'wand' ? (
           <WizardIcon aria-hidden width={glyphSize} height={glyphSize} strokeWidth={1.5} style={{ color: shade }} />
         ) : (
           <SparkIcon size={glyphSize} shade={shade} />

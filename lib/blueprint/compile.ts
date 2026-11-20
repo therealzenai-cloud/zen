@@ -52,6 +52,16 @@ const STORES: BlueprintNode[] = [
   { id: 'store-ad-intel', kind: 'store', name: 'Ad intel', layer: 4, status: 'live', blurb: "Adscout's synced ads, signals and saves.", facts: { path: 'data/ad-intel/' }, icon: 'radar' },
   { id: 'store-wizard', kind: 'store', name: 'Wizard threads', layer: 4, status: 'live', blurb: 'Conversations and projects.', facts: { path: 'data/wizard/' }, icon: 'messages-square' },
   { id: 'store-lab', kind: 'store', name: 'Content Lab', layer: 4, status: 'live', blurb: 'Scraped posts, metric snapshots, dissections, profiles, ideas and scripts.', facts: { path: 'data/glados.db (lab_* tables)' }, icon: 'flask-conical' },
+  {
+    id: 'store-records',
+    kind: 'store',
+    name: 'Company records',
+    layer: 4,
+    status: 'live',
+    blurb: 'Every create, change and delete in every department, filed per department and never edited (lib/activity.ts).',
+    facts: { path: 'OS database: activity_log, one records_* view per department', page: '/records' },
+    icon: 'scroll-text',
+  },
 ];
 
 /** Honest inventory of the background processes named in the scaffold.
@@ -131,6 +141,7 @@ const SURFACE_ICON: Record<string, string> = {
   '/': 'home',
   '/wizard': 'wand-2',
   '/inbox': 'message-square',
+  '/outbox': 'send',
   '/funnel': 'filter',
   '/brand-deals': 'handshake',
   '/workflows': 'workflow',
@@ -144,6 +155,7 @@ const SURFACE_ICON: Record<string, string> = {
   '/tasks': 'list-checks',
   '/skills': 'sparkles',
   '/blueprint': 'network',
+  '/records': 'scroll-text',
   '/compute': 'monitor-smartphone',
   '/usage': 'gauge',
   '/brain': 'brain',
@@ -166,6 +178,7 @@ const SURFACE_STORE_EDGES: Record<string, string[]> = {
   '/wizard': ['store-wizard'],
   '/brain': ['store-brain'],
   '/lab': ['store-lab'],
+  '/records': ['store-records'],
 };
 
 const ALL_NAV = NAV_ITEMS;
@@ -214,8 +227,13 @@ export async function compileBlueprint(db: GladosDb): Promise<BlueprintGraph> {
 
   // L2 — departments + agents from the DB, bound against the runtime
   // registry: a seeded agent whose runtime is a stub is honestly 'designed'.
+  // Zen records: each department node carries its live record count and last activity.
+  const tallies = new Map(db.activity.tallies().map((t) => [t.departmentId, t]));
   for (const d of departments) {
-    nodes.push({ id: `dept-${d.slug}`, kind: 'department', name: d.name, layer: 2, status: 'live', blurb: d.tagline, facts: {}, icon: KIND_ICON.department });
+    const t = tallies.get(d.id);
+    const facts: Record<string, string> = { records: String(t?.total ?? 0), 'records page': `/records?dept=${d.slug}` };
+    if (t?.last) facts['last activity'] = t.last;
+    nodes.push({ id: `dept-${d.slug}`, kind: 'department', name: d.name, layer: 2, status: 'live', blurb: d.tagline, facts, icon: KIND_ICON.department });
   }
   for (const a of agents) {
     if (a.id === 'conductor') continue; // already the L1 spine node
@@ -332,6 +350,9 @@ export async function compileBlueprint(db: GladosDb): Promise<BlueprintGraph> {
   // L4 — infrastructure.
   nodes.push(...HOSTS, ...STORES, ...DAEMONS);
   edges.push({ from: 'store-db', to: 'host-macbook', kind: 'runs-on' });
+  // Zen records: each department writes its own lane of the company log.
+  for (const d of departments) edges.push({ from: `dept-${d.slug}`, to: 'store-records', kind: 'writes' });
+  edges.push({ from: 'store-records', to: 'store-db', kind: 'runs-on' });
   edges.push({ from: 'agent-conductor', to: 'store-wizard', kind: 'writes' });
   for (const d of DAEMONS) edges.push({ from: d.id, to: 'host-mini', kind: 'runs-on' });
 

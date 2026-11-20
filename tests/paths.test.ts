@@ -36,9 +36,32 @@ afterEach(clearEnv);
 
 describe('data directory resolution', () => {
   it('defaults to the real data directory', () => {
-    expect(filmingMode()).toBe(false);
-    expect(dataDir()).toBe(path.join(process.cwd(), 'data'));
-    expect(dataPath('glados.db')).toBe(path.join(process.cwd(), 'data', 'glados.db'));
+    // The test run moves real data to a temp dir (vitest.config.ts GLADOS_REAL_DIR); paths only, nothing written.
+    const moved = process.env.GLADOS_REAL_DIR;
+    delete process.env.GLADOS_REAL_DIR;
+    try {
+      expect(filmingMode()).toBe(false);
+      expect(dataDir()).toBe(path.join(process.cwd(), 'data'));
+      expect(dataPath('glados.db')).toBe(path.join(process.cwd(), 'data', 'glados.db'));
+    } finally {
+      if (moved) process.env.GLADOS_REAL_DIR = moved;
+    }
+  });
+
+  it('GLADOS_REAL_DIR moves real data only; demo-data stays put and data/ is still guarded', () => {
+    const moved = process.env.GLADOS_REAL_DIR;
+    process.env.GLADOS_REAL_DIR = path.join(os.tmpdir(), 'zen-real-dir-test');
+    try {
+      expect(dataDir()).toBe(path.join(os.tmpdir(), 'zen-real-dir-test'));
+      expect(isRealDataPath(path.join(process.cwd(), 'data'))).toBe(true);
+      expect(isRealDataPath(path.join(os.tmpdir(), 'zen-real-dir-test', 'glados.db'))).toBe(true);
+      process.env.DEMO_MODE = '1';
+      invalidateModeCache();
+      expect(dataDir()).toBe(path.join(process.cwd(), 'demo-data'));
+    } finally {
+      if (moved) process.env.GLADOS_REAL_DIR = moved;
+      else delete process.env.GLADOS_REAL_DIR;
+    }
   });
 
   it('DEMO_MODE=1 points every store at demo-data', () => {
